@@ -3,10 +3,12 @@
 -- foreign key includes the workspace, so the database itself refuses to link
 -- one visitor's data to another's.
 
-DROP TABLE IF EXISTS activity, policies, leave_requests, employees, workspaces CASCADE;
+DROP TABLE IF EXISTS ai_usage, activity, policies, leave_requests, employees, workspaces CASCADE;
 
 CREATE TABLE workspaces (
   id         uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  -- Questions asked to the assistant. The questions themselves are never kept.
+  questions  integer NOT NULL DEFAULT 0,
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
@@ -80,3 +82,9 @@ CREATE TABLE activity (
   created_at   timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX activity_idx ON activity (workspace_id, id DESC);
+
+-- How many questions everyone asked each day, to limit the cost.
+CREATE TABLE ai_usage (
+  day       date PRIMARY KEY,
+  questions integer NOT NULL
+);

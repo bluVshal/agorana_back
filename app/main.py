@@ -14,7 +14,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints
 
-from . import leave
+from . import ai, assistant, leave
 from .auth import Person, make_token
 from .dates import holidays_between, today
 from .db import transaction
@@ -244,6 +244,37 @@ def policies(person: Person, lang: Literal["en", "fr"] = "en"):
                WHERE workspace_id = %s AND lang = %s ORDER BY position""",
             (person["workspace_id"], lang),
         ).fetchall()
+
+
+class Question(Body):
+    question: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=400)]
+    lang: Literal["en", "fr"] = "en"
+
+
+@app.get("/api/assistant")
+def assistant_status(_person: Person):
+    return {"available": ai.available()}
+
+
+@app.post("/api/assistant")
+def ask_assistant(body: Question, person: Person):
+    if not ai.available():
+        raise AppError(503, "assistant_off", "The assistant is not available.")
+    with transaction() as conn:
+        assistant.count_question(conn, person)
+        pages = conn.execute(
+            "SELECT slug, title, sections FROM policies WHERE workspace_id = %s AND lang = %s ORDER BY position",
+            (person["workspace_id"], body.lang),
+        ).fetchall()
+    rules = assistant.flat_rules(pages)
+    # No database connection is held while the AI works.
+    try:
+        choice = assistant.choose(body.question, rules, today())
+    except ai.AiError as error:
+        logging.warning("Assistant: %s", error)
+        raise AppError(503, "assistant_down", "The assistant can't answer right now.") from None
+    with transaction() as conn:
+        return assistant.answer(conn, person, choice, rules)
 
 
 # --- Managers and HR -------------------------------------------------------
