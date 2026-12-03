@@ -33,6 +33,8 @@ The AI chooses what to do. The server writes the answer.
 
 The AI does not see HR records. It cannot send, approve or change anything. If it stops, the rest of the app still works.
 
+**[Read the full AI guide](docs/AI.md)**, with a diagram and real examples.
+
 ### How often is it right?
 
 The model is `qwen3:4b`, running on a laptop with Ollama.

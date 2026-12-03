@@ -48,5 +48,5 @@ def _ollama(instructions: str, question: str, form: dict) -> str:
         return json.load(response)["message"]["content"]
 
 
-# The paid service for the online app will be added here.
+# To use another AI, add it here (see docs/AI.md).
 PROVIDERS = {"ollama": _ollama}
